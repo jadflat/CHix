@@ -75,7 +75,9 @@ You need the CHGame board package and a CHGame board. From this folder:
     ./cl build      # build
     ./cl upload     # flash it to the board
 
-`dist/CHix.CHG` is the packed game for the CHGame SD menu. **The game needs `CHIX.DAT` (`dist/CHIX.DAT`, 198 KB) in the
+Supports CHGame Rev0 and Rev1/1.5 (CHGame 0.4.1). Rev1 is untested on real hardware. `dist/CHix.chgame` is one file with a build for each board; `dist/CHix-1.6.0-rev0.CHG` and `dist/CHix-1.6.0-rev1.CHG` are the per-board files for the SD menu.
+
+The `.CHG` is the packed game for the CHGame SD menu. **The game needs `CHIX.DAT` (`dist/CHIX.DAT`, 198 KB) in the
 root of the SD card**: the painted stage pictures, title and menu screens, sprites and animations are read from it. Without
 it (or with another build's) the game shows "NEED CHIX.DAT" and checks again every second. `python tools/make_card.py`
 rebuilds it from `tools/paint/` (and rewrites `CHix/CardIndex.h`; rebuild the game after).

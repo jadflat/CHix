@@ -132,6 +132,11 @@ static bool writeBlk(uint32_t k, const uint8_t *src) {
 }
 #else
 static const uint32_t SPE = 1u << 6, RXNE = 1u << 0, BSY = 1u << 7;
+#if defined(ARDUINO_CHGAME_REV1)
+static const uint32_t SD_CS = 1u << 3;                // the card's chip select: PB3 on CHGame Rev1 (it also gates the card's DI), PB11 on Rev0 (SdSpi.cpp)
+#else
+static const uint32_t SD_CS = 1u << 11;
+#endif
 __attribute__((noinline)) static uint8_t xfer(uint8_t b) {
     SPI1->DATAR = b;
     while (!(SPI1->STATR & RXNE)) {}
@@ -160,7 +165,7 @@ static bool writeBlk(uint32_t k, const uint8_t *src) {
     spiSet((1u << 2) | (1u << 8) | (1u << 9) | SPE | (1u << 3));
     (void)SPI1->DATAR;
     (void)SPI1->STATR;
-    GPIOB->BCR = 1u << 11;
+    GPIOB->BCR = SD_CS;
     bool ok = !cmd(58, 0);                // READ_OCR: bit 30 = block addressing, as sd::init() reads it
     if (ok) {
         uint32_t ocr = 0;
@@ -171,7 +176,7 @@ static bool writeBlk(uint32_t k, const uint8_t *src) {
         for (int i = -1; i < 514; i++) xfer(i < 0 ? 0xFE : i < 512 ? src[i] : 0xFF);   // the token, the data, the CRC (unchecked)
         ok = (xfer(0xFF) & 0x1F) == 0x05;            // "data accepted"; the card is busy programming until the read-back's wait(false) sees it done (SdSpi.cpp, 1 s at most)
     }
-    GPIOB->BSHR = 1u << 11;                         // SdSpi.cpp's release()
+    GPIOB->BSHR = SD_CS;                         // SdSpi.cpp's release()
     xfer(0xFF);
     spiSet(lcdCtlr1);
     return ok;

@@ -17,6 +17,17 @@
 #define RAMFUNC(name)
 #endif
 
+// CHGame Rev1 (ARDUINO_CHGAME_REV1): the speaker is TIM2 CH2 on PA1, a MOSFET under a magnetic buzzer, and TIM1 drives
+// the backlight and the LED there. The same carrier runs on TIM2; silence is the channel forced low (the library's
+// Audio.cpp), so the buzzer's coil never carries current while nothing sounds. Rev0 is TIM1 CH2 on PB10, as before.
+#if SYN_DEVICE && defined(ARDUINO_CHGAME_REV1)
+#define SYN_TIM TIM2
+#define SYN_IDLE(on) (TIM2->CHCTLR1 = (on) ? 0x6800 : 0x4800)
+#else
+#define SYN_TIM TIM1
+#define SYN_IDLE(on) (TIM1->CCER = (on) ? 0x10 : 0)
+#endif
+
 namespace {
 
 #ifndef SYN_GAIN
@@ -145,6 +156,9 @@ void envTick() {
 namespace synth {
 
 uint8_t sample() {                                       // runs from flash: the RAM for a RAM function is not there
+#if SYN_DEVICE && defined(ARDUINO_CHGAME_REV1)
+    SYN_IDLE(cur || sf.n || dr.vol || v[0].vol || v[1].vol || v[2].vol);   // Rev1: no coil current while nothing sounds
+#endif
     if (++envCnt >= ENV_DIV) { envCnt = 0; envTick(); }
     if (cur && --stepCnt == 0) { stepCnt = stepLen; nextStep(); }
     int mix = 0;
@@ -227,20 +241,31 @@ extern "C" volatile uint32_t CFGHR_tmpB;
 extern "C" void TIM3_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
 extern "C" void TIM3_IRQHandler(void) {
     TIM3->INTFR = ~1u;
-    TIM1->CH2CVR = synth::sample();
+    SYN_TIM->CH2CVR = synth::sample();
 }
 
 void synth::begin() {
+#if defined(ARDUINO_CHGAME_REV1)
+    RCC->APB2PCENR |= RCC_APB2Periph_AFIO | RCC_APB2Periph_GPIOA;
+    RCC->APB1PCENR |= RCC_APB1Periph_TIM2 | RCC_APB1Periph_TIM3;
+    GPIOA->BCR = 1u << 1;                                             // PA1's latch low
+    AFIO->PCFR1 = AFIO->PCFR1 & ~(7u << 18);                          // TIM2 remap 000: CH2 on PA1
+#else
     RCC->APB2PCENR |= RCC_APB2Periph_AFIO | RCC_APB2Periph_GPIOB | RCC_APB2Periph_TIM1;
     RCC->APB1PCENR |= RCC_APB1Periph_TIM3;
     AFIO->PCFR1 = (AFIO->PCFR1 & ~(7u << 15)) | (1u << 15);          // TIM1 partial remap: CH2 on PB10
     CFGHR_tmpB = (CFGHR_tmpB & ~(15u << 8)) | (11u << 8);            // alternate-function push-pull
     GPIOB->CFGHR = CFGHR_tmpB;
-    TIM1->CTLR1 = 0; TIM1->DMAINTENR = 0; TIM1->CCER = 0;
-    TIM1->PSC = 0; TIM1->ATRLR = 255; TIM1->CNT = 0;
-    TIM1->CHCTLR1 = 0x6800; TIM1->CH2CVR = 128;
-    TIM1->RPTCR = 0; TIM1->BDTR = 0x8000; TIM1->CCER = 0x10;
-    TIM1->SWEVGR = 1; TIM1->CTLR1 = 0x81;                            // 187.5 kHz carrier
+#endif
+    SYN_TIM->CTLR1 = 0; SYN_TIM->DMAINTENR = 0; SYN_TIM->CCER = 0;
+    SYN_TIM->PSC = 0; SYN_TIM->ATRLR = 255; SYN_TIM->CNT = 0;
+    SYN_TIM->CHCTLR1 = 0x6800; SYN_TIM->CH2CVR = 128;
+    SYN_TIM->RPTCR = 0; SYN_TIM->BDTR = 0x8000; SYN_TIM->CCER = 0x10;
+    SYN_TIM->SWEVGR = 1; SYN_TIM->CTLR1 = 0x81;                            // 187.5 kHz carrier
+#if defined(ARDUINO_CHGAME_REV1)
+    TIM2->CHCTLR1 = 0x4800; TIM2->CCER = 0x10;                        // forced low (silent) until a sound starts
+    GPIOA->CFGLR = (GPIOA->CFGLR & ~(15u << 4)) | (11u << 4);         // PA1 to the timer last: alternate-function push-pull
+#endif
     TIM3->CTLR1 = 0; TIM3->DMAINTENR = 0;
     TIM3->PSC = 0; TIM3->ATRLR = 48000000u / SYN_RATE - 1; TIM3->CNT = 0;
     TIM3->SWEVGR = 1; TIM3->INTFR = 0; TIM3->DMAINTENR = 1;

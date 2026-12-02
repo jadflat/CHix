@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- Supports CHGame Rev0 and Rev1/1.5 (CHGame 0.4.1). Rev1 is untested on real hardware.
+- `dist/CHix.chgame` is one file with a build for each board; `dist/CHix-1.6.0-rev0.CHG` and `-rev1.CHG` are the per-board files for the SD card (still with `CHIX.DAT`).
+- Vendored CHGame updated to 0.4.1; Rev1 speaker and SD chip select handled.
+
 ## 1.5.5
 
 - Invincibility after a lost life tripled: a second and a half.

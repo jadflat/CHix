@@ -1350,7 +1350,7 @@ static bool chixHook(char cmd, const char *a) {
 void setup() {
     chgame.boot();
 #if CHGAME_DEBUG
-    dbg::begin("CHIX 1.5.5");
+    dbg::begin("CHIX 1.6.0");
 #endif
     gfx_begin(GFX_DIV2, GFX_12BPP);
     const uint16_t pal[16] = {
